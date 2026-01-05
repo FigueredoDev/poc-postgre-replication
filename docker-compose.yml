@@ -1,0 +1,57 @@
+services:
+  pg_master:
+    build:
+      context: ./master
+      dockerfile: Dockerfile
+    container_name: pg_master
+    hostname: pg_master
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: app_database
+      REPLICATION_USER: replicator
+      REPLICATION_PASSWORD: replicator_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_master_data:/var/lib/postgresql/data
+    networks:
+      - pg_replication_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app_database"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  pg_replica:
+    build:
+      context: ./replica
+      dockerfile: Dockerfile
+    container_name: pg_replica
+    hostname: pg_replica
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: app_database
+      REPLICATION_USER: replicator
+      REPLICATION_PASSWORD: replicator_password
+      MASTER_HOST: pg_master
+      MASTER_PORT: 5432
+    ports:
+      - "5433:5432"
+    volumes:
+      - pg_replica_data:/var/lib/postgresql/data
+    networks:
+      - pg_replication_net
+    depends_on:
+      pg_master:
+        condition: service_healthy
+
+networks:
+  pg_replication_net:
+    driver: bridge
+
+volumes:
+  pg_master_data:
+  pg_replica_data:
+
